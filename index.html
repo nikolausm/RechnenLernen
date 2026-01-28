@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Würfel-Subtraktion</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            pointer-events: none;
+        }
+
+        #header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 40px;
+            pointer-events: auto;
+        }
+
+        h1 {
+            color: #fff;
+            font-size: 2rem;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+
+        #equation-display {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .equation-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #fff;
+            font-family: 'Courier New', monospace;
+        }
+
+        .equation-operator {
+            font-size: 2rem;
+            color: #ffd700;
+        }
+
+        .equation-result {
+            color: #4ade80;
+        }
+
+        #new-game-btn {
+            background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #1a1a2e;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            pointer-events: auto;
+        }
+
+        #new-game-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.5);
+        }
+
+        /* Stoppuhr */
+        #stopwatch {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 10px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #stopwatch-label {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 0.9rem;
+        }
+
+        #stopwatch-time {
+            font-size: 1.8rem;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            color: #4ade80;
+            min-width: 100px;
+        }
+
+        /* Ergebnis-Eingabe */
+        #answer-section {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            pointer-events: auto;
+        }
+
+        #answer-section label {
+            color: #fff;
+            font-size: 1.2rem;
+        }
+
+        #answer-input {
+            width: 120px;
+            padding: 12px 15px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            text-align: center;
+            border: 2px solid #ffd700;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            color: #fff;
+            outline: none;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        #answer-input:focus {
+            border-color: #4ade80;
+            box-shadow: 0 0 15px rgba(74, 222, 128, 0.4);
+        }
+
+        #answer-input.correct {
+            border-color: #4ade80;
+            background: rgba(74, 222, 128, 0.2);
+        }
+
+        #answer-input.wrong {
+            border-color: #f87171;
+            animation: shake 0.3s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        #submit-answer-btn {
+            background: linear-gradient(135deg, #4ade80 0%, #22c55e 100%);
+            border: none;
+            padding: 12px 25px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #1a1a2e;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        #submit-answer-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(74, 222, 128, 0.5);
+        }
+
+        #instructions {
+            position: absolute;
+            bottom: 10px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            color: #fff;
+            text-align: left;
+            pointer-events: auto;
+            max-width: 350px;
+        }
+
+        #instructions h3 {
+            margin-bottom: 5px;
+            color: #ffd700;
+            font-size: 0.9rem;
+        }
+
+        #instructions p {
+            font-size: 0.75rem;
+            line-height: 1.4;
+        }
+
+        #result-popup {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
+            border: 3px solid #ffd700;
+            padding: 40px 60px;
+            border-radius: 20px;
+            text-align: center;
+            pointer-events: auto;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 100;
+        }
+
+        #result-popup.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        #result-popup h2 {
+            color: #4ade80;
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+        }
+
+        #result-popup .result-number {
+            font-size: 4rem;
+            font-weight: bold;
+            color: #ffd700;
+            font-family: 'Courier New', monospace;
+        }
+
+        #result-popup .result-time {
+            font-size: 1.5rem;
+            color: #4ade80;
+            margin: 15px 0;
+        }
+
+        #highscore-entry {
+            margin-top: 20px;
+            display: none;
+        }
+
+        #highscore-entry.show {
+            display: block;
+        }
+
+        #highscore-entry label {
+            color: #fff;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        #player-name {
+            padding: 10px 15px;
+            font-size: 1.2rem;
+            border: 2px solid #ffd700;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            color: #fff;
+            outline: none;
+            width: 200px;
+            margin-right: 10px;
+        }
+
+        #save-score-btn {
+            background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+            border: none;
+            padding: 10px 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            color: #1a1a2e;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        #save-score-btn:hover {
+            transform: scale(1.05);
+        }
+
+        /* Highscore-Liste */
+        #highscore-list {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            pointer-events: none;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        #highscore-list h3 {
+            color: #ffd700;
+            font-size: 1rem;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        #highscore-list ol {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        #highscore-list li {
+            color: #fff;
+            font-size: 0.85rem;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+        }
+
+        #highscore-list li:last-child {
+            border-bottom: none;
+        }
+
+        #highscore-list .rank {
+            color: #ffd700;
+            font-weight: bold;
+            width: 20px;
+        }
+
+        #highscore-list .name {
+            flex: 1;
+        }
+
+        #highscore-list .time {
+            color: #4ade80;
+            font-family: 'Courier New', monospace;
+        }
+
+        #column-labels {
+            position: absolute;
+            top: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 150px;
+            pointer-events: none;
+        }
+
+        .column-label {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .column-label.gold { color: #ffd700; }
+        .column-label.silver { color: #c0c0c0; }
+        .column-label.bronze { color: #cd7f32; }
+
+        #row-labels {
+            position: absolute;
+            left: 30px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 80px;
+            pointer-events: none;
+        }
+
+        .row-label {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 0.9rem;
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            transform: rotate(180deg);
+        }
+
+        /* Zahlenanzeige für Reihen */
+        #row-values {
+            position: absolute;
+            right: 20px;
+            bottom: 100px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            pointer-events: none;
+        }
+
+        .row-value {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 8px 15px;
+            border-radius: 8px;
+            text-align: right;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .row-value-label {
+            font-size: 0.7rem;
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .row-value-number {
+            font-size: 1.4rem;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            color: #fff;
+        }
+
+        .row-value.row1 .row-value-number {
+            color: #4ade80;
+        }
+
+        .row-value.row2 .row-value-number {
+            color: #f87171;
+        }
+
+        .row-value.row3 .row-value-number {
+            color: #ffd700;
+        }
+
+        .row-value-digits {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+            margin-top: 4px;
+        }
+
+        .digit {
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            font-size: 1rem;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+        }
+
+        .digit.gold {
+            background: rgba(255, 215, 0, 0.3);
+            color: #ffd700;
+            border: 1px solid #ffd700;
+        }
+
+        .digit.silver {
+            background: rgba(192, 192, 192, 0.3);
+            color: #c0c0c0;
+            border: 1px solid #c0c0c0;
+        }
+
+        .digit.bronze {
+            background: rgba(205, 127, 50, 0.3);
+            color: #cd7f32;
+            border: 1px solid #cd7f32;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="canvas-container"></div>
+
+        <div id="ui-overlay">
+            <div id="header">
+                <h1>🎲 Würfel-Subtraktion</h1>
+                <div id="stopwatch">
+                    <span id="stopwatch-label">Zeit:</span>
+                    <span id="stopwatch-time">00:00.0</span>
+                </div>
+                <div id="equation-display">
+                    <span class="equation-number" id="minuend">---</span>
+                    <span class="equation-operator">−</span>
+                    <span class="equation-number" id="subtrahend">---</span>
+                    <span class="equation-operator">=</span>
+                    <span class="equation-number equation-result" id="result">?</span>
+                </div>
+                <button id="new-game-btn">🎮 Neues Spiel</button>
+            </div>
+
+            <div id="column-labels">
+                <span class="column-label gold">Hunderter</span>
+                <span class="column-label silver">Zehner</span>
+                <span class="column-label bronze">Einer</span>
+            </div>
+
+            <div id="row-labels">
+                <span class="row-label">Minuend</span>
+                <span class="row-label">Subtrahend</span>
+                <span class="row-label">Ergebnis</span>
+            </div>
+
+            <div id="row-values">
+                <div class="row-value row1">
+                    <div class="row-value-label">Zeile 1</div>
+                    <div class="row-value-digits">
+                        <span class="digit gold" id="row1-h">0</span>
+                        <span class="digit silver" id="row1-z">0</span>
+                        <span class="digit bronze" id="row1-e">0</span>
+                    </div>
+                    <div class="row-value-number" id="row1-total">0</div>
+                </div>
+                <div class="row-value row2">
+                    <div class="row-value-label">Zeile 2</div>
+                    <div class="row-value-digits">
+                        <span class="digit gold" id="row2-h">0</span>
+                        <span class="digit silver" id="row2-z">0</span>
+                        <span class="digit bronze" id="row2-e">0</span>
+                    </div>
+                    <div class="row-value-number" id="row2-total">0</div>
+                </div>
+                <div class="row-value row3">
+                    <div class="row-value-label">Ergebnis</div>
+                    <div class="row-value-digits">
+                        <span class="digit gold" id="row3-h">-</span>
+                        <span class="digit silver" id="row3-z">-</span>
+                        <span class="digit bronze" id="row3-e">-</span>
+                    </div>
+                    <div class="row-value-number" id="row3-total">?</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="answer-section">
+            <label for="answer-input">Ergebnis:</label>
+            <input type="number" id="answer-input" placeholder="?" min="0" max="999">
+            <button id="submit-answer-btn">Prüfen</button>
+        </div>
+
+        <div id="instructions">
+            <h3>Anleitung</h3>
+            <p>
+                <strong>Auflösen:</strong> Klicke auf einen Würfel unten, um ihn mit einem oben aufzulösen.<br>
+                <strong>Übertrag:</strong> Klicke auf einen Würfel oben, um ihn in 10 kleinere umzuwandeln.<br>
+                <strong>Oder:</strong> Gib das Ergebnis direkt ein!
+            </p>
+        </div>
+
+        <div id="highscore-list">
+            <h3>🏆 Bestenliste</h3>
+            <div id="highscore-title" style="color: #ffd700; font-size: 0.9rem; margin-bottom: 8px; text-align: center; font-family: 'Courier New', monospace;">---</div>
+            <ol id="highscore-entries"></ol>
+        </div>
+
+        <div id="result-popup">
+            <h2>🎉 Geschafft!</h2>
+            <p>Das Ergebnis ist:</p>
+            <div class="result-number" id="final-result">---</div>
+            <div class="result-time" id="final-time">Zeit: 00:00.0</div>
+            <div id="highscore-entry">
+                <label for="player-name">Name für Bestenliste:</label>
+                <input type="text" id="player-name" placeholder="Dein Name" maxlength="20">
+                <button id="save-score-btn">Speichern</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module" src="game.js"></script>
+</body>
+</html>
